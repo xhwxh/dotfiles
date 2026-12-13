@@ -1,0 +1,76 @@
+# ~/.zshrc.shared：跨机器通用的 zsh 配置
+#
+# 真实文件在仓库里：~/.dotfiles/home/.zshrc.shared
+# ~/.zshrc 是每台机器自己的文件，第一行 source 本文件，后面是本机配置。
+# 所以本机配置在本文件之后执行，可以覆盖这里的设置。
+#
+# 改完新开一个终端就生效。
+# 不要在这里放 token、公司内部配置或只属于某台机器的路径，这些写在那台机器的 ~/.zshrc 里。
+
+# ---- Homebrew ----
+# Apple Silicon 的 brew 在 /opt/homebrew，Intel 的在 /usr/local。
+if [[ -x /opt/homebrew/bin/brew ]]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [[ -x /usr/local/bin/brew ]]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+# ---- PATH ----
+# 去掉 PATH 和 fpath 里重复的条目，这样重复 source 也不会越加越长。
+typeset -U path fpath
+# 往前加：path=("新目录" $path)；往后加：path+=("新目录")
+path=("$HOME/.local/bin" $path) # 用户自己的可执行文件（claude、uv 装的工具等）
+export PATH
+
+# ---- 环境变量 ----
+export EDITOR=nvim
+
+# ---- 历史记录 ----
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=10000
+setopt EXTENDED_HISTORY   # 记录时间戳
+setopt SHARE_HISTORY      # 多个终端共享历史
+setopt HIST_IGNORE_DUPS   # 连续重复的命令只记一次
+setopt HIST_IGNORE_SPACE  # 以空格开头的命令不记录
+setopt HIST_VERIFY        # !! 之类的历史展开先显示出来，不直接执行
+
+# ---- 补全 ----
+# brew shellenv 已经把 brew 工具的补全目录加进 fpath，所以 compinit 要在它后面。
+autoload -Uz compinit && compinit
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}' # 补全时忽略大小写
+
+# ---- 插件 ----
+if [[ -n "$HOMEBREW_PREFIX" && -r "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
+
+# ---- alias ----
+alias ..='cd ..'
+alias add='git add .'
+alias push='git push'
+alias pull='git pull'
+
+# ---- 函数 ----
+
+
+# ---- 快捷键 ----
+
+
+# ---- 提示符 ----
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi
+
+# ---- fzf ----
+# Ctrl+R 模糊搜索历史，Ctrl+T 模糊搜索文件，Alt+C 跳到子目录（iTerm2 要把 Option 键设成 Esc+）。
+# [[ -t 0 ]]：只在有终端时加载。没有终端的 zsh -i -c 调用里 zle 用不了，加载会报 can't change option: zle。
+if [[ -t 0 ]] && command -v fzf >/dev/null 2>&1; then
+  source <(fzf --zsh)
+fi
+
+# ---- 语法高亮 ----
+# 要在所有快捷键和 widget 定义之后加载，所以放在本文件最后。
+if [[ -n "$HOMEBREW_PREFIX" && -r "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+  source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
