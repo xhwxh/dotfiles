@@ -4,6 +4,9 @@
 home/.config/herdr/*.log
 home/.config/herdr/session.json
 home/.config/herdr/*.sock
+home/.config/herdr/*.sock.agent
+home/.config/herdr/.plugins.lock
+home/.config/herdr/session-snapshots/
 
 # no-mistakes 的本地验证数据
 .no-mistakes/
