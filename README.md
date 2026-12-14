@@ -18,6 +18,7 @@ home/                      真实的配置文件，软链接到 ~ 下，改完�
   .config/herdr/             herdr（终端多路复用器）
   AGENTS.md                  全局 AI agent 规则
   CLAUDE.md                  在 home/ 目录里工作的 Claude 用，内容只有 @AGENTS.md
+iterm2/                    iTerm2 的全部设置，iTerm2 直接从这里读取（不是软链接）
 AGENTS.md                  给在本仓库里工作的 AI agent 看的说明
 CLAUDE.md                  内容只有 @AGENTS.md，让 Claude Code 读同一份说明
 ```
@@ -31,6 +32,7 @@ CLAUDE.md                  内容只有 @AGENTS.md，让 Claude Code 读同一�
 | `~/.config/starship.toml`、`nvim`、`wezterm`、`herdr` | 软链接 → `~/.dotfiles/home/.config/...` | 进 |
 | `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md` | 都软链接 → `~/.dotfiles/home/AGENTS.md` | 进 |
 | `~/.zshrc` | **每台机器自己的普通文件** | **不进** |
+| iTerm2 设置 | iTerm2 从 `~/.dotfiles/iterm2/` 读取，详见[iTerm2](#iterm2) | 进 |
 
 因为是软链接，改 `~/.config/nvim/...` 就是在改仓库里的文件，`git diff` 能直接看到。
 
@@ -94,7 +96,8 @@ cd dotfiles
    - 已经有那一行：不动。判断时要求整行完全相同，所以不要改这一行，也不要在它后面加注释
 6. 建软链接。目标位置原来有东西的话，先备份到 `~/.dotfiles-backup/<时间>/`。
 7. 把仓库软链接到 `~/.dotfiles`。
-8. 检查仓库有没有未提交的修改。如果不是你自己改的，说明有程序改到了链接过去的配置文件。
+8. 让 iTerm2 从 `~/.dotfiles/iterm2/` 读取设置。iTerm2 正在运行时会跳过，见[iTerm2](#iterm2)。
+9. 检查仓库有没有未提交的修改。如果不是你自己改的，说明有程序改到了链接过去的配置文件。
 
 第 5 到 7 步的顺序是有意的：先读出所有旧状态，再替换东西。`~/.zshrc` 可能链接到第 6 步要替换的文件（比如 `~/.zshrc.shared`），原来的软链接也可能经过旧的 `~/.dotfiles` 指向旧仓库，顺序反了就读不到旧内容。
 
@@ -112,9 +115,30 @@ cd dotfiles
 | `home/.config/wezterm` | WezTerm 保存后自动重新加载 |
 | `home/.config/herdr` | 重启 herdr |
 | `home/AGENTS.md` | 新开 agent 会话 |
+| `iterm2/`（pull 下来的新设置） | 重启 iTerm2 |
 | `Brewfile` 里加了软件 | `./install.sh`，或者直接 `brew install` |
 | 在 `install.sh` 的 `LINKS` 里新增了一个链接 | `./install.sh` |
 | 仓库挪了位置 | `./install.sh`，会重新指向 `~/.dotfiles` |
+
+## iTerm2
+
+iTerm2 的全部设置（全局设置和所有 profile）存在 `iterm2/com.googlecode.iterm2.plist`。
+`install.sh` 让 iTerm2 启动时从这个目录读取，对应 Settings > General > Settings 里的
+「Load settings from a custom folder or URL」。
+
+**保存方式是手动的。** 在 Settings 里改的东西立即生效，但只存在本机。要进仓库，得在
+Settings > General > Settings 点 **Save Now**，再 commit。没保存就重启 iTerm2，改动会丢。
+选手动而不是自动保存，是为了不让挪窗口这类小事也改到仓库。
+
+**`install.sh` 要在 iTerm2 关闭时运行这一步。** iTerm2 运行时会用内存里的设置覆盖写入的值，
+所以如果检测到 iTerm2 在运行，脚本会跳过这一步。退出 iTerm2，在 Terminal.app 里重新运行
+`./install.sh` 即可。
+
+**已经在用 iTerm2 的机器，先保存本机独有的 profile。** 开启后，本机的设置会被仓库里的替换掉。
+如果有仓库里没有的 profile，先在 Settings > Profiles 选中它，Other Actions > Save Profile as JSON
+导出；开启后用 Other Actions > Import JSON Profiles 导入，再 Save Now、commit。
+
+窗口位置、设备标识（`NoSync` 开头的 key）等本机信息，iTerm2 保存时会自动排除，不会进仓库。
 
 ## 添加和删除命令行工具
 
@@ -165,7 +189,7 @@ git add -A && git commit -m "..." && git push
 cd ~/.dotfiles && git pull
 ```
 
-shared、nvim 这类软链接的配置 pull 下来就生效。Brewfile 有变化时再跑一次 `./install.sh`。
+shared、nvim 这类软链接的配置 pull 下来就生效，iTerm2 的设置要重启 iTerm2 才生效。Brewfile 有变化时再跑一次 `./install.sh`。
 
 - 想改通用配置：在个人电脑上改，或者直接在 GitHub 网页上改，其他电脑再 pull。
 - 只是某台电脑需要的东西：写进那台电脑的 `~/.zshrc`。

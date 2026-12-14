@@ -148,6 +148,25 @@ else
   info "已改为指向 $DIR"
 fi
 
+say "让 iTerm2 从仓库读取设置"
+# iTerm2 的全部设置（包括 profile）保存在 iterm2/ 里。保存方式是手动：在 iTerm2 里
+# Settings > General > Settings 点 Save Now 才会写回仓库。手动是 iTerm2 的默认值，不用额外设置。
+ITERM_DOMAIN=com.googlecode.iterm2
+ITERM_DIR="$DOT/iterm2"
+current="$(defaults read "$ITERM_DOMAIN" PrefsCustomFolder 2>/dev/null || true)"
+enabled="$(defaults read "$ITERM_DOMAIN" LoadPrefsFromCustomFolder 2>/dev/null || true)"
+if [ "$enabled" = "1" ] && [ -n "$current" ] \
+  && [ "$(realpath "$current" 2>/dev/null)" = "$(realpath "$ITERM_DIR")" ]; then
+  info "已设置：$current"
+elif [[ "$(ps -axo comm)" == *"iTerm.app/Contents/MacOS/iTerm2"* ]]; then
+  # iTerm2 运行时会用内存里的设置覆盖这里写入的值，所以只在它关闭时写
+  info "iTerm2 正在运行，跳过。退出 iTerm2 后，在 Terminal.app 里重新运行 ./install.sh。"
+else
+  defaults write "$ITERM_DOMAIN" PrefsCustomFolder -string "$ITERM_DIR"
+  defaults write "$ITERM_DOMAIN" LoadPrefsFromCustomFolder -bool true
+  info "已设置为 ${ITERM_DIR}，下次打开 iTerm2 生效"
+fi
+
 say "检查仓库状态"
 if [ -n "$(git -C "$DIR" status --porcelain)" ]; then
   info "仓库里有未提交的修改。如果不是你自己改的，可能是某个程序改到了链接过去的配置文件："
