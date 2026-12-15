@@ -9,7 +9,7 @@ nvim、wezterm、herdr 的配置和 `home/AGENTS.md` 来自 [kunchenguid/dotfile
 
 ```
 Brewfile                   要用 Homebrew 安装的软件
-install.sh                 应用配置：装软件、建软链接、保证 ~/.zshrc 第一行加载 shared。可以重复执行
+install.sh                 应用配置：装软件、建软链接、写入全局 agent 规则、保证 ~/.zshrc 第一行加载 shared。可以重复执行
 home/                      真实的配置文件，软链接到 ~ 下，改完立即生效
   .zshrc.shared              跨机器通用的 zsh 配置
   .config/starship.toml      提示符
@@ -30,18 +30,45 @@ CLAUDE.md                  内容只有 @AGENTS.md，让 Claude Code 读同一�
 | `~/.dotfiles` | 指向本仓库的软链接 | - |
 | `~/.zshrc.shared` | 软链接 → `~/.dotfiles/home/.zshrc.shared` | 进 |
 | `~/.config/starship.toml`、`nvim`、`wezterm`、`herdr` | 软链接 → `~/.dotfiles/home/.config/...` | 进 |
-| `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md` | 都软链接 → `~/.dotfiles/home/AGENTS.md` | 进 |
+| `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md` | **本机普通文件**，`home/AGENTS.md` 的内容作为一段带标记的内容写在里面，详见[AGENTS.md 和 CLAUDE.md](#agentsmd-和-claudemd) | 文件不进，那一段的来源进 |
 | `~/.zshrc` | **每台机器自己的普通文件** | **不进** |
 | iTerm2 设置 | iTerm2 从 `~/.dotfiles/iterm2/` 读取，详见[iTerm2](#iterm2) | 进 |
 
-因为是软链接，改 `~/.config/nvim/...` 就是在改仓库里的文件，`git diff` 能直接看到。
+因为是软链接，改 `~/.config/nvim/...` 就是在改仓库里的文件，`git diff` 能直接看到。agent 规则文件除外，见下面。
 
 ### AGENTS.md 和 CLAUDE.md
 
 Codex 和 opencode 读的是 `AGENTS.md`，Claude Code 读的是 `CLAUDE.md`。
 
-- **全局规则**：只维护 `home/AGENTS.md` 一份。`~/.claude/CLAUDE.md` 直接软链接到它，所以 Claude Code 读到的内容和另外两个工具一样。
+- **全局规则**：只维护 `home/AGENTS.md` 一份。`install.sh` 把它的内容写进 `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md`，三个工具读到的内容一样。
 - **仓库级说明**：`CLAUDE.md` 的内容只有一行 `@AGENTS.md`，意思是"导入同目录的 AGENTS.md"。所以也只需要维护 `AGENTS.md`。
+
+**为什么全局规则不用软链接**：别的程序（比如公司电脑上的脚本）也会往这三个文件里写自己的规则，有的程序遇到软链接就直接失败。所以这三个文件都是本机普通文件，仓库的内容是其中带标记的一段：
+
+```markdown
+（别的程序写的内容，install.sh 不碰）
+
+<!-- BEGIN dotfiles home/AGENTS.md: managed by ~/.dotfiles/install.sh, edit the repo instead -->
+（home/AGENTS.md 的内容）
+<!-- END dotfiles home/AGENTS.md -->
+```
+
+`install.sh` 对三个文件分别处理，每次要改文件前都会说明要做什么，输入 `y` 才执行，否则跳过这个文件：
+
+| 文件状态 | 处理 |
+|---|---|
+| 不存在 | 新建，写入这一段 |
+| 存在，没有标记 | 先备份，把这一段加到文件末尾 |
+| 有标记，内容和仓库一样 | 不动，也不问 |
+| 有标记，内容和仓库不一样 | 先备份，覆盖标记之间的内容，位置不变 |
+| 软链接、目录，或者标记不完整 | 报错，不处理这个文件。其他文件照常处理，脚本最后以失败退出 |
+
+不是在终端里交互运行时没法确认，所有要改的文件都会跳过。
+
+因此：
+- 改了 `home/AGENTS.md` 要重新运行 `./install.sh` 才生效。
+- 直接改本机文件里标记之间的内容，下次运行会被覆盖（覆盖前会问，也会备份）。想长期保留的规则改仓库，只给这台电脑的写在标记外面。
+- 以前的 `install.sh` 把这三个位置建成了软链接，现在会报错。`rm` 掉这些软链接再运行即可。
 
 ## zsh 配置
 
@@ -95,6 +122,7 @@ cd dotfiles
    - 存在但没有那一行：先备份，再把那一行加到开头，原来的内容保留在下面作为本机配置
    - 已经有那一行：不动。判断时要求整行完全相同，所以不要改这一行，也不要在它后面加注释
 6. 建软链接。目标位置原来有东西的话，先备份到 `~/.dotfiles-backup/<时间>/`。
+   写入全局 agent 规则，见[AGENTS.md 和 CLAUDE.md](#agentsmd-和-claudemd)，需要逐个确认。
 7. 把仓库软链接到 `~/.dotfiles`。
 8. 让 iTerm2 从 `~/.dotfiles/iterm2/` 读取设置。iTerm2 正在运行时会跳过，见[iTerm2](#iterm2)。
 9. 检查仓库有没有未提交的修改。如果不是你自己改的，说明有程序改到了链接过去的配置文件。
@@ -114,7 +142,7 @@ cd dotfiles
 | `home/.config/nvim` | 重启 nvim |
 | `home/.config/wezterm` | WezTerm 保存后自动重新加载 |
 | `home/.config/herdr` | 重启 herdr |
-| `home/AGENTS.md` | 新开 agent 会话 |
+| `home/AGENTS.md` | `./install.sh`，再新开 agent 会话 |
 | `iterm2/`（pull 下来的新设置） | 重启 iTerm2 |
 | `Brewfile` 里加了软件 | `./install.sh`，或者直接 `brew install` |
 | 在 `install.sh` 的 `LINKS` 里新增了一个链接 | `./install.sh` |
@@ -224,7 +252,9 @@ cp ~/.dotfiles-backup/<时间>/.zshrc ~/.zshrc
 
 # 2. 去掉软链接，再把备份里对应的文件挪回原处
 rm ~/.zshrc.shared ~/.config/starship.toml ~/.config/nvim ~/.config/wezterm ~/.config/herdr
-rm ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.config/opencode/AGENTS.md ~/.dotfiles
+rm ~/.dotfiles
 ```
+
+agent 规则文件（`~/.claude/CLAUDE.md` 等）是本机文件：删掉两行标记和它们之间的内容即可，改动前的版本在备份目录里。
 
 新开一个终端就回到原来的样子了。Brewfile 装的软件不会影响原来的配置，想卸载就逐个 `brew uninstall`。
