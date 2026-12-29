@@ -6,5 +6,9 @@ format = "$hostname$directory$git_branch$git_status$cmd_duration$line_break$char
 success_symbol = "[❯](purple)"
 error_symbol = "[❯](red)"
 
+# 默认样式是 bold dimmed green：dimmed 在深色背景上看不清
+[hostname]
+style = "bold yellow"
+
 [cmd_duration]
 format = "[$duration]($style) "
